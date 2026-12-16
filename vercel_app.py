@@ -18,10 +18,6 @@ TMP = Path("/tmp/usada")
 TMP.mkdir(parents=True, exist_ok=True)
 
 
-# ChromaDB (database vektor) → /tmp agar bisa dibuka (SQLite butuh akses tulis)
-chroma_tmp = TMP / "vectordb"
-if not chroma_tmp.exists():
-    shutil.copytree(DATA / "vectordb", chroma_tmp)
 
 
 def _download_model() -> Path | None:
@@ -77,8 +73,31 @@ def _pdf_stub() -> Path | None:
     return d
 
 
-onnx_dir = _download_model()
-pdf_stub = _pdf_stub()
+import traceback  # noqa: E402
+
+_errors: list[str] = []   # kesalahan saat menyala; ditampilkan di /api/vercel-status (dan di halaman bila aplikasi gagal)
+
+
+def _try(step: str, fn):
+    try:
+        return fn()
+    except Exception:
+        print(f"[GAGAL] {step}:\n{traceback.format_exc()}")
+        _errors.append(f"{step}:\n{traceback.format_exc()[-2500:]}")
+        return None
+
+
+def _copy_chroma() -> Path:
+    # ChromaDB (database vektor) → /tmp agar bisa dibuka (SQLite butuh akses tulis)
+    dst = TMP / "vectordb"
+    if not dst.exists():
+        shutil.copytree(DATA / "vectordb", dst)
+    return dst
+
+
+chroma_tmp = _try("Salin ChromaDB ke /tmp", _copy_chroma) or DATA / "vectordb"
+onnx_dir = _try("Unduh model ONNX (ONNX_MODEL_URL / ONNX_MODEL_TOKEN)", _download_model)
+pdf_stub = _try("Daftar PDF (pdf_manifest.json)", _pdf_stub)
 for k, v in {
     "EMBED_PROVIDER": "onnx",
     "CHROMA_DIR": str(chroma_tmp),
@@ -93,20 +112,46 @@ for k, v in {
     os.environ.setdefault(k, v)
 
 sys.path.insert(0, str(WEB))
-from app import main  # noqa: E402  (aplikasi FastAPI asli)
 
-# Daftar PDF asli untuk halaman Pustaka & tautan sumber diambil dari manifest (PDF-nya sendiri ada di CDN)
-if (DATA / "pdf_manifest.json").exists() and not any((DATA / "Dataset").rglob("*.pdf")):
-    import json
-    _asli = json.loads((DATA / "pdf_manifest.json").read_text(encoding="utf-8"))["asli"]
-    main.pustaka_items = lambda: _asli
 
-# Jalankan inisialisasi sekarang (sekali per instance), lalu kosongkan hook startup agar tidak dobel.
-if main.retriever is None:
-    main._startup()
-    try:
-        main.app.router.on_startup.clear()
-    except AttributeError:
-        pass
+def _load_app():
+    from app import main  # aplikasi FastAPI asli
 
-app = main.app
+    # Daftar PDF asli untuk halaman Pustaka & tautan sumber diambil dari manifest (PDF-nya sendiri ada di CDN)
+    if (DATA / "pdf_manifest.json").exists() and not any((DATA / "Dataset").rglob("*.pdf")):
+        import json
+        _asli = json.loads((DATA / "pdf_manifest.json").read_text(encoding="utf-8"))["asli"]
+        main.pustaka_items = lambda: _asli
+
+    # Jalankan inisialisasi sekarang (sekali per instance), lalu kosongkan hook startup agar tidak dobel.
+    if main.retriever is None:
+        main._startup()
+        try:
+            main.app.router.on_startup.clear()
+        except AttributeError:
+            pass
+
+    @main.app.get("/api/vercel-status")
+    def vercel_status():
+        return {"ok": not _errors, "errors": _errors, "onnx_dir": os.environ.get("ONNX_DIR"),
+                "model_ada": Path(os.environ.get("ONNX_DIR", "")).joinpath("model_int8.onnx").exists()}
+
+    return main.app
+
+
+def _error_app():
+    """Bila aplikasi gagal dimuat, tampilkan penyebabnya (bukan hanya 500 FUNCTION_INVOCATION_FAILED)."""
+    from fastapi import FastAPI
+    from fastapi.responses import HTMLResponse
+    import html
+    err = FastAPI()
+
+    @err.get("/{path:path}", response_class=HTMLResponse)
+    def show(path: str = ""):
+        body = "\n\n".join(html.escape(e) for e in _errors)
+        return HTMLResponse(f"<h2>Usada AI gagal dimuat di Vercel</h2><p>Kirim teks di bawah ini untuk diperbaiki.</p>"
+                            f"<pre style='white-space:pre-wrap'>{body}</pre>", status_code=500)
+    return err
+
+
+app = _try("Memuat aplikasi (llm_website/app)", _load_app) or _error_app()
