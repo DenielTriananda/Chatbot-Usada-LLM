@@ -1,0 +1,16 @@
+# jangan pernah upload kunci API
+.env
+**/.env
+# tidak dipakai saat website berjalan
+**/__pycache__/
+**/*.pyc
+.venv/
+venv/
+llm_website/logs/
+data_embedding/*.ipynb
+data_embedding/output/01_txt_mentah/
+data_embedding/output/03_korpus/
+data_embedding/output/04_txt_per_dokumen/
+data_embedding/output/mt_cache.json
+public/
+data_embedding/model_onnx/

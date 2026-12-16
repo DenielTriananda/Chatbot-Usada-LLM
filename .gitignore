@@ -1,0 +1,9 @@
+.env
+**/.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+llm_website/logs/
+public/
+data_embedding/model_onnx/

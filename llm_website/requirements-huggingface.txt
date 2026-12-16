@@ -1,0 +1,4 @@
+# Opsional: embedding lokal LazarusNLP/all-indo-e5-small-v4 (EMBED_PROVIDER=huggingface). Butuh PyTorch.
+-r requirements.txt
+langchain-huggingface>=1.0
+sentence-transformers>=3

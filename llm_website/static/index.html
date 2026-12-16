@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Usada AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<script>
+  try { if (!localStorage.getItem("usada.theme") && matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.dataset.theme = "dark"; } catch (e) {}
+  try { const t = localStorage.getItem("usada.theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-top">
+      <button class="icon-btn" id="btnCollapse" title="Tutup sidebar" aria-label="Tutup sidebar">
+        <svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M7.5 3.5v13"/></svg>
+      </button>
+      <div class="brand"><span class="brand-name" id="brandName">Usada AI</span></div>
+    </div>
+
+    <button class="sb-item sb-new" id="btnNew">
+      <span class="plus"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></span>
+      Percakapan baru
+    </button>
+    <div class="sb-section">Jelajahi</div>
+    <button class="sb-item nav" data-route="#/tanaman">
+      <svg viewBox="0 0 20 20"><path d="M4 16c0-7 4-11.5 12-12-.5 8-5 12-12 12zM4 16l6-6"/></svg>
+      Tanaman &amp; bahan obat
+    </button>
+    <button class="sb-item nav" data-route="#/pustaka">
+      <svg viewBox="0 0 20 20"><path d="M4 3.5h3v13H4zM8.5 3.5h3v13h-3zM13 4.2l2.8-.7 2.4 12.4-2.8.6z"/></svg>
+      Pustaka lontar
+    </button>
+
+    <div class="sb-section">Terbaru</div>
+    <nav class="chat-list" id="chatList"></nav>
+
+    <div class="sb-foot">
+      <div class="model-info" id="modelInfo">Memuat…</div>
+      <button class="icon-btn" id="btnTheme" title="Ganti tema" aria-label="Ganti tema">
+        <svg viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 0 7 7 5.5 5.5 0 0 1-7-7z"/></svg>
+      </button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main" id="main">
+    <header class="topbar">
+      <button class="icon-btn only-collapsed" id="btnOpenSb" title="Buka sidebar" aria-label="Buka sidebar">
+        <svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M7.5 3.5v13"/></svg>
+      </button>
+      <div class="chat-title" id="chatTitle"></div>
+      <button class="icon-btn only-collapsed" id="btnNew2" title="Percakapan baru" aria-label="Percakapan baru">
+        <svg viewBox="0 0 20 20"><path d="M14.5 3.5l2 2-8 8-3 1 1-3z"/><path d="M4 16.5h12"/></svg>
+      </button>
+    </header>
+
+    <div class="scroller" id="scroller">
+      <div class="welcome" id="welcome">
+        <div class="greet"><h1 id="greetText">Om Swastyastu</h1></div>
+        <p class="greet-sub">Tanyakan isi lontar Usada Bali. Setiap jawaban disertai rujukan paragraf yang bisa Anda buka.</p>
+      </div>
+      <div class="thread" id="thread"></div>
+    </div>
+
+    <div class="explore" id="explore" hidden></div>
+
+    <div class="composer-wrap" id="composerWrap">
+      <form class="composer" id="composer">
+        <textarea id="input" rows="1" placeholder="Tanyakan tentang Usada Bali…" autocomplete="off"></textarea>
+        <div class="composer-bar">
+          <div class="left">
+            <button type="button" class="chip-btn" id="btnFilter" title="Batasi pencarian ke lontar tertentu">
+              <svg viewBox="0 0 20 20"><path d="M3.5 5h13M6 10h8M8.5 15h3"/></svg>
+              <span id="filterLabel">Semua lontar</span>
+            </button>
+          </div>
+          <div class="right">
+            <button type="submit" class="send" id="btnSend" title="Kirim (Enter)" aria-label="Kirim" disabled>
+              <svg class="i-send" viewBox="0 0 20 20"><path d="M10 15.5V4.5M5 9.5l5-5 5 5"/></svg>
+              <svg class="i-stop" viewBox="0 0 20 20"><rect x="6" y="6" width="8" height="8" rx="1.5"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="filter-pop" id="filterPop" hidden>
+          <input type="search" id="filterSearch" placeholder="Cari lontar…">
+          <div class="filter-actions"><button type="button" id="filterAll">Hapus filter (cari di semua lontar)</button></div>
+          <div class="filter-list" id="filterList"></div>
+        </div>
+      </form>
+      <div class="suggestions" id="suggestions"></div>
+      <p class="disclaimer">Jawaban disusun dari terjemahan lontar dan bisa keliru. Selalu cek sumbernya. Bukan pengganti saran medis.</p>
+    </div>
+  </main>
+
+  <!-- ============ PANEL DOKUMEN ============ -->
+  <section class="panel" id="panel" aria-hidden="true">
+    <header class="panel-head">
+      <button class="icon-btn" id="pBack" title="Kembali" hidden>
+        <svg viewBox="0 0 20 20"><path d="M12 4.5L6.5 10l5.5 5.5"/></svg>
+      </button>
+      <div class="p-titles">
+        <div class="p-title" id="pTitle"></div>
+        <div class="p-sub" id="pSub"></div>
+      </div>
+      <a class="icon-btn" id="pOpen" title="Buka PDF asli di tab baru" target="_blank" rel="noopener" hidden>
+        <svg viewBox="0 0 20 20"><path d="M11 3.5h5.5V9M16.5 3.5L9 11M14 12v3.5a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H8"/></svg>
+      </a>
+      <button class="icon-btn" id="pClose" title="Tutup">
+        <svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg>
+      </button>
+    </header>
+    <div class="panel-body" id="pBody"></div>
+    <footer class="panel-foot" id="pFoot">
+      <button class="nav-btn" id="pPrev">← Paragraf sebelumnya</button>
+      <span id="pPos"></span>
+      <button class="nav-btn" id="pNext">Paragraf berikutnya →</button>
+    </footer>
+  </section>
+</div>
+
+<div class="tooltip" id="tooltip" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="/static/vendor/marked.min.js"></script>
+<script src="/static/vendor/purify.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

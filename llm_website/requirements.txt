@@ -1,0 +1,17 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-dotenv>=1.0
+pypdf>=4
+# LangChain
+langchain-core>=1.0
+langchain-openai>=1.0
+langchain-chroma>=1.0
+langchain-community>=0.4
+# vector store, embedding ONNX & BM25
+chromadb>=1.5
+onnxruntime>=1.17
+tokenizers>=0.15
+faiss-cpu>=1.8
+rank_bm25>=0.2.2
+# Embedding: model ONNX int8, dibuat sekali dengan ../data_embedding/buat_model_onnx.py (butuh: pip install onnx huggingface_hub).
+# Untuk memakai sentence-transformers/PyTorch (EMBED_PROVIDER=huggingface): pip install -r requirements-huggingface.txt
