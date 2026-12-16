@@ -14,3 +14,4 @@ data_embedding/output/04_txt_per_dokumen/
 data_embedding/output/mt_cache.json
 public/
 data_embedding/model_onnx/
+data_embedding/pdf_manifest.json

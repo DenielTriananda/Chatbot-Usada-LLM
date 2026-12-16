@@ -7,3 +7,4 @@ venv/
 llm_website/logs/
 public/
 data_embedding/model_onnx/
+data_embedding/pdf_manifest.json

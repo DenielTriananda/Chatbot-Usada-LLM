@@ -3,8 +3,8 @@
   "functions": {
     "vercel_app.py": {
       "maxDuration": 300,
-      "includeFiles": "{llm_website/**,data_embedding/vectordb/**,data_embedding/faiss_index/**,data_embedding/model_onnx/**,data_embedding/output/02_pemeriksaan/**}",
-      "excludeFiles": "{public/**,data_embedding/Dataset/**,data_embedding/output/0[1345]_*/**,data_embedding/output/*.json*,data_embedding/*.ipynb,data_embedding/*.py,**/__pycache__/**,llm_website/logs/**,_vendor/kubernetes/**,_vendor/sqlalchemy/**,_vendor/hf_xet/**,_vendor/huggingface_hub/**,_vendor/onnx/**,_vendor/uvloop/**,_vendor/httptools/**,_vendor/watchfiles/**}"
+      "includeFiles": "{llm_website/**,data_embedding/{vectordb,faiss_index,model_onnx,output/02_pemeriksaan}/**,data_embedding/pdf_manifest.json}",
+      "excludeFiles": "{public,data_embedding/Dataset,data_embedding/output/0[1345]_*,_vendor/{kubernetes,sqlalchemy,hf_xet,huggingface_hub,onnx,uvloop,httptools,watchfiles}}/**"
     }
   },
   "headers": [

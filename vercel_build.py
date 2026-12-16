@@ -7,7 +7,7 @@ Embedding: LazarusNLP/all-indo-e5-small-v4 versi ONNX int8, data vectordb/ + fai
 Lalu:
 1. Menghapus library bawaan chromadb/langchain yang tidak dipakai website, supaya bundel lebih kecil.
    Sudah diuji: website berjalan normal tanpanya.
-2. Menyalin PDF ke public/ supaya dilayani CDN Vercel (respons fungsi Vercel dibatasi 4,5 MB).
+2. Mencatat daftar PDF (pdf_manifest.json) lalu menyalin PDF ke public/ supaya dilayani CDN Vercel (respons fungsi Vercel dibatasi 4,5 MB).
    URL-nya tetap sama dengan yang dipakai aplikasi: /asli/<file>.pdf dan /pdf/<file>.pdf.
 """
 import os
@@ -46,6 +46,35 @@ def trim_packages(names):
     print(f"[build] total dihapus: {freed / 1e6:.0f} MB")
 
 
+def write_pdf_manifest():
+    """PDF tidak ikut bundel fungsi (terlalu besar; dilayani CDN dari public/). Supaya halaman Pustaka & tautan sumber
+    tetap tahu daftar PDF-nya, judul/tahun/jumlah halaman/ukuran dicatat di sini (logika sama dengan main.pustaka_items)."""
+    import json
+    import re
+    from urllib.parse import quote
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        PdfReader = None
+    root = DATA / "Dataset"
+    items = []
+    for f in sorted(root.rglob("*.pdf"), key=lambda p: p.name.lower()) if root.is_dir() else []:
+        try:
+            pages = len(PdfReader(str(f)).pages) if PdfReader else None
+        except Exception:
+            pages = None
+        m = re.search(r"\s*-?\s*(\d{4})$", f.stem)
+        items.append({"nama": f.stem, "judul": f.stem[:m.start()].strip() if m else f.stem,
+                      "tahun": int(m.group(1)) if m else None, "halaman": pages,
+                      "ukuran_kb": round(f.stat().st_size / 1024),
+                      "url": "/asli/" + quote(f.relative_to(root).as_posix())})
+    per_doc = DATA / "output" / "05_pdf_per_dokumen"
+    docs = sorted(f.name for f in per_doc.glob("*.pdf")) if per_doc.is_dir() else []
+    (DATA / "pdf_manifest.json").write_text(json.dumps({"asli": items, "per_dokumen": docs}, ensure_ascii=False),
+                                            encoding="utf-8")
+    print(f"[build] pdf_manifest.json: {len(items)} PDF asli, {len(docs)} PDF per dokumen")
+
+
 def copy_pdfs():
     pairs = [(DATA / "Dataset", ROOT / "public" / "asli"),
              (DATA / "output" / "05_pdf_per_dokumen", ROOT / "public" / "pdf")]
@@ -76,4 +105,5 @@ if __name__ == "__main__":
         trim_packages(UNUSED)
     except Exception as e:
         print(f"[build] lewati pemangkasan library: {e}")
+    write_pdf_manifest()
     copy_pdfs()
