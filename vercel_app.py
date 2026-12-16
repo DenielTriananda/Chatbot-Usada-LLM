@@ -114,14 +114,88 @@ for k, v in {
 sys.path.insert(0, str(WEB))
 
 
+def _pdf_source() -> tuple[str | None, dict]:
+    """Alamat asal file PDF. Default: repo GitHub yang di-deploy (raw.githubusercontent.com), dari variabel sistem Vercel.
+    Repo privat: isi GITHUB_TOKEN (token read-only). Bisa juga PDF_SOURCE_URL = alamat folder data_embedding lain."""
+    base = os.getenv("PDF_SOURCE_URL", "").strip().rstrip("/")
+    if not base:
+        owner, repo = os.getenv("VERCEL_GIT_REPO_OWNER"), os.getenv("VERCEL_GIT_REPO_SLUG")
+        ref = os.getenv("VERCEL_GIT_COMMIT_SHA") or os.getenv("VERCEL_GIT_COMMIT_REF") or "main"
+        if owner and repo:
+            base = f"https://raw.githubusercontent.com/{owner}/{repo}/{ref}/data_embedding"
+    headers = {}
+    tok = os.getenv("GITHUB_TOKEN", "").strip() or os.getenv("PDF_SOURCE_TOKEN", "").strip()
+    if tok:
+        headers["Authorization"] = ("Bearer " if "huggingface" in base else "token ") + tok
+    return base or None, headers
+
+
+def _pdf_proxy(fastapi_app):
+    """Ganti route /asli/... dan /pdf/... milik aplikasi: file diambil dari sumber di atas lalu di-stream ke browser
+    (respons streaming tidak terkena batas 4,5 MB Vercel). Header Range diteruskan supaya PDF besar bisa dibuka
+    per bagian dan #page=N langsung bekerja."""
+    from urllib.parse import quote
+
+    import httpx
+    from fastapi import HTTPException, Request
+    from fastapi.responses import StreamingResponse
+    from starlette.background import BackgroundTask
+
+    base, auth = _pdf_source()
+    fastapi_app.router.routes[:] = [r for r in fastapi_app.router.routes
+                                    if getattr(r, "path", "") not in ("/asli/{rel:path}", "/pdf/{name}")]
+
+    async def stream(url: str, name: str, request: Request):
+        if not base:
+            raise HTTPException(404, "Sumber PDF belum diatur (PDF_SOURCE_URL).")
+        headers = dict(auth)
+        if request.headers.get("range"):
+            headers["Range"] = request.headers["range"]
+        # klien baru per permintaan: aman walau runtime memakai event loop berbeda untuk tiap permintaan
+        client = httpx.AsyncClient(follow_redirects=True, timeout=httpx.Timeout(60, connect=15))
+        r = await client.send(client.build_request("GET", url, headers=headers), stream=True)
+
+        async def close():
+            await r.aclose()
+            await client.aclose()
+
+        if r.status_code >= 400:
+            await close()
+            raise HTTPException(404 if r.status_code in (401, 403, 404) else 502,
+                                f"PDF tidak bisa diambil dari sumber (HTTP {r.status_code}). "
+                                "Repo GitHub privat? Isi GITHUB_TOKEN di Vercel.")
+        out = {"Content-Type": "application/pdf", "Accept-Ranges": "bytes",
+               "Content-Disposition": f"inline; filename*=UTF-8''{quote(name)}",
+               "Cache-Control": "public, max-age=86400"}
+        for h in ("content-length", "content-range"):
+            if h in r.headers:
+                out[h] = r.headers[h]
+        return StreamingResponse(r.aiter_bytes(1 << 16), status_code=r.status_code, headers=out,
+                                 background=BackgroundTask(close))
+
+    @fastapi_app.get("/asli/{rel:path}")
+    async def asli(rel: str, request: Request):
+        if ".." in rel.split("/") or not rel.lower().endswith(".pdf"):
+            raise HTTPException(404, "PDF tidak ditemukan")
+        return await stream(f"{base}/Dataset/{quote(rel)}", rel.rsplit("/", 1)[-1], request)
+
+    @fastapi_app.get("/pdf/{name}")
+    async def pdf(name: str, request: Request):
+        if "/" in name or not name.lower().endswith(".pdf"):
+            raise HTTPException(404, "PDF tidak ditemukan")
+        return await stream(f"{base}/output/05_pdf_per_dokumen/{quote(name)}", name, request)
+
+
 def _load_app():
     from app import main  # aplikasi FastAPI asli
 
-    # Daftar PDF asli untuk halaman Pustaka & tautan sumber diambil dari manifest (PDF-nya sendiri ada di CDN)
+    # PDF tidak ada di dalam fungsi (terlalu besar). Daftar PDF diambil dari manifest, dan file PDF-nya
+    # diteruskan (streaming) dari GitHub / PDF_SOURCE_URL oleh route /asli dan /pdf di bawah.
     if (DATA / "pdf_manifest.json").exists() and not any((DATA / "Dataset").rglob("*.pdf")):
         import json
         _asli = json.loads((DATA / "pdf_manifest.json").read_text(encoding="utf-8"))["asli"]
         main.pustaka_items = lambda: _asli
+        _pdf_proxy(main.app)
 
     # Jalankan inisialisasi sekarang (sekali per instance), lalu kosongkan hook startup agar tidak dobel.
     if main.retriever is None:
@@ -134,6 +208,7 @@ def _load_app():
     @main.app.get("/api/vercel-status")
     def vercel_status():
         return {"ok": not _errors, "errors": _errors, "onnx_dir": os.environ.get("ONNX_DIR"),
+                "pdf_source": _pdf_source()[0], "pdf_token": bool(_pdf_source()[1]),
                 "model_ada": Path(os.environ.get("ONNX_DIR", "")).joinpath("model_int8.onnx").exists()}
 
     return main.app

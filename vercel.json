@@ -4,18 +4,7 @@
     "vercel_app.py": {
       "maxDuration": 300,
       "includeFiles": "{llm_website/**,data_embedding/{vectordb,faiss_index,model_onnx,output/02_pemeriksaan}/**,data_embedding/pdf_manifest.json}",
-      "excludeFiles": "{public,data_embedding/Dataset,data_embedding/output/0[1345]_*,_vendor/{kubernetes,sqlalchemy,hf_xet,huggingface_hub,onnx,uvloop,httptools,watchfiles}}/**"
+      "excludeFiles": "{data_embedding/Dataset,data_embedding/output/0[1345]_*,_vendor/{kubernetes,sqlalchemy,hf_xet,huggingface_hub,onnx,uvloop,httptools,watchfiles}}/**"
     }
-  },
-  "headers": [
-    {
-      "source": "/(asli|pdf)/(.*)",
-      "headers": [
-        {
-          "key": "Content-Disposition",
-          "value": "inline"
-        }
-      ]
-    }
-  ]
+  }
 }

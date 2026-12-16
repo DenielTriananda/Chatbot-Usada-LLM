@@ -13,8 +13,8 @@ Perkiraan bundel ±470 MB (library ±400 MB + tokenizer 17 MB + data ±30 MB).
 
 | File | Fungsi |
 |---|---|
-| `vercel_app.py` | Entrypoint Vercel. Mengunduh model ke `/tmp`, menyalin ChromaDB ke `/tmp` (sistem file Vercel hanya-baca), lalu memuat `llm_website/app/main.py` |
-| `vercel_build.py` | Dijalankan saat build: mengunduh tokenizer, menghapus library tak terpakai, menyalin PDF ke `public/` (dilayani CDN) |
+| `vercel_app.py` | Entrypoint Vercel. Mengunduh model ke `/tmp`, menyalin ChromaDB ke `/tmp` (sistem file Vercel hanya-baca), meneruskan PDF dari repo GitHub, lalu memuat `llm_website/app/main.py` |
+| `vercel_build.py` | Dijalankan saat build: mengunduh tokenizer, menghapus library tak terpakai, mencatat daftar PDF (`pdf_manifest.json`) |
 | `pyproject.toml` | Daftar library untuk Vercel (sama dengan `llm_website/requirements.txt`) |
 | `vercel.json` | Batas waktu 300 dtk, file yang ikut dibundel |
 | `.vercelignore`, `.gitignore` | File yang tidak di-upload (`.env`, notebook, `model_onnx/`) |
@@ -85,4 +85,7 @@ Setiap `git push` berikutnya akan otomatis di-deploy ulang. Cara CLI juga bisa: 
 - **Kuota Groq gratis** (30 permintaan/menit, 1.000/hari) dipakai bersama semua pengunjung. Embedding tidak berkuota karena
   dihitung di server.
 - **Umpan balik 👍/👎** disimpan di `/tmp` dan hilang saat instance mati (Vercel tidak punya disk permanen).
-- **PDF** dilayani dari CDN (`public/asli`, `public/pdf`) karena respons fungsi Vercel dibatasi 4,5 MB.
+- **PDF** tidak ikut bundel. Saat dibuka, `vercel_app.py` mengambilnya dari repo GitHub yang di-deploy
+  (`raw.githubusercontent.com`) dan meneruskannya ke browser secara streaming (tidak terkena batas respons 4,5 MB), termasuk
+  permintaan per bagian (Range) sehingga `#page=N` langsung bekerja. Repo **publik** tidak perlu pengaturan apa pun;
+  repo **privat** perlu `GITHUB_TOKEN` (fine-grained token, izin *Contents: Read-only* untuk repo ini).

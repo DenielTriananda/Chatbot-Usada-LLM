@@ -7,8 +7,8 @@ Embedding: LazarusNLP/all-indo-e5-small-v4 versi ONNX int8, data vectordb/ + fai
 Lalu:
 1. Menghapus library bawaan chromadb/langchain yang tidak dipakai website, supaya bundel lebih kecil.
    Sudah diuji: website berjalan normal tanpanya.
-2. Mencatat daftar PDF (pdf_manifest.json) lalu menyalin PDF ke public/ supaya dilayani CDN Vercel (respons fungsi Vercel dibatasi 4,5 MB).
-   URL-nya tetap sama dengan yang dipakai aplikasi: /asli/<file>.pdf dan /pdf/<file>.pdf.
+2. Mencatat daftar PDF (judul, tahun, jumlah halaman) ke pdf_manifest.json. File PDF-nya tidak dibundel; vercel_app.py
+   meneruskannya (streaming) dari repo GitHub saat dibuka.
 """
 import os
 import shutil
@@ -75,22 +75,6 @@ def write_pdf_manifest():
     print(f"[build] pdf_manifest.json: {len(items)} PDF asli, {len(docs)} PDF per dokumen")
 
 
-def copy_pdfs():
-    pairs = [(DATA / "Dataset", ROOT / "public" / "asli"),
-             (DATA / "output" / "05_pdf_per_dokumen", ROOT / "public" / "pdf")]
-    for src, dst in pairs:
-        if not src.is_dir():
-            print(f"[build] Lewati (tidak ada): {src}")
-            continue
-        n = 0
-        for f in src.rglob("*.pdf"):
-            target = dst / f.relative_to(src)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(f, target)
-            n += 1
-        print(f"[build] {n} PDF → {dst.relative_to(ROOT)}/")
-
-
 if __name__ == "__main__":
     if not (DATA / "vectordb" / "chroma.sqlite3").exists():
         sys.exit("[build] data_embedding/vectordb/ tidak ada.")
@@ -106,4 +90,3 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"[build] lewati pemangkasan library: {e}")
     write_pdf_manifest()
-    copy_pdfs()
