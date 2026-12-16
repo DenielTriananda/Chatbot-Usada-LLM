@@ -91,7 +91,9 @@ def _sse(event: str, data) -> str:
 def chat(req: ChatReq):
     msgs = [m.model_dump() for m in req.messages]
     question = msgs[-1]["content"].strip()
-    history = msgs[:-1]
+    # ingatan per room: browser hanya mengirim pesan dari room yang sedang dibuka (room baru = riwayat kosong);
+    # server tidak menyimpan apa pun di antara permintaan
+    history = msgs[:-1] if config.CHAT_MEMORY else []
     if not question:
         raise HTTPException(400, "Pertanyaan kosong")
 
@@ -101,6 +103,11 @@ def chat(req: ChatReq):
             if llm.is_greeting(question) and not history:
                 yield _sse("sources", {"query": question, "sources": []})
                 yield _sse("token", {"t": llm.GREETING_REPLY})
+                yield _sse("done", {"ms": int((time.time() - t0) * 1000)})
+                return
+            if llm.tugas_luar(question):      # ada tugas di luar isi lontar: langsung ditolak, LLM tidak dipanggil
+                yield _sse("sources", {"query": question, "sources": []})
+                yield _sse("token", {"t": llm.TUGAS_LUAR_REPLY})
                 yield _sse("done", {"ms": int((time.time() - t0) * 1000)})
                 return
             query = llm.condense(history, question)

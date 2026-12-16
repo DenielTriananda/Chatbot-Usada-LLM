@@ -63,7 +63,11 @@ HYBRID = _bool("HYBRID", True)                      # gabungkan vektor + BM25 (k
 RRF_K = int(os.getenv("RRF_K", "60"))
 # Pertanyaan ditolak (tanpa memanggil LLM) bila kurang dari rasio ini kata khasnya ada di korpus. 0 = matikan.
 OFFTOPIC_RATIO = float(os.getenv("OFFTOPIC_RATIO", "0.5"))
-CONDENSE_QUESTION = _bool("CONDENSE_QUESTION", True)  # tulis ulang pertanyaan lanjutan jadi mandiri
+# Ingatan percakapan PER ROOM: hanya pesan dari room (percakapan) yang sedang dibuka yang dikirim ke LLM, jadi
+# pertanyaan lanjutan dalam room yang sama tetap dipahami, sedangkan room baru mulai tanpa ingatan apa pun.
+# Server tidak menyimpan riwayat; setiap permintaan hanya membawa pesan room-nya sendiri dari browser.
+CHAT_MEMORY = _bool("CHAT_MEMORY", True)
+CONDENSE_QUESTION = _bool("CONDENSE_QUESTION", True)  # tulis ulang pertanyaan lanjutan jadi mandiri (untuk pencarian)
 
 # --- LLM (API yang kompatibel dengan OpenAI: OpenAI, Groq, Gemini, OpenRouter, Ollama, LM Studio) ---
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "").strip() or None
